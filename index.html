@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>消消樂</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+            font-family: 'Arial', sans-serif;
+        }
+
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+        }
+
+        h1 {
+            color: #fff;
+            font-size: 2.2rem;
+            letter-spacing: 4px;
+            text-shadow: 0 0 20px rgba(255, 200, 100, 0.6);
+        }
+
+        .info-bar {
+            display: flex;
+            gap: 24px;
+        }
+
+        .info-box {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 8px 24px;
+            border-radius: 20px;
+            color: #fff;
+            font-size: 1rem;
+            text-align: center;
+        }
+
+        .info-box strong {
+            display: block;
+            font-size: 1.5rem;
+            color: #ffd700;
+        }
+
+        #message {
+            color: #ffd700;
+            font-size: 1.3rem;
+            font-weight: bold;
+            height: 28px;
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+        }
+
+        #game-board {
+            display: grid;
+            grid-template-columns: repeat(8, 56px);
+            grid-template-rows: repeat(8, 56px);
+            gap: 5px;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 12px;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .cell {
+            width: 56px;
+            height: 56px;
+            border-radius: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.6rem;
+            transition: transform 0.15s;
+            box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.25), 0 2px 4px rgba(0,0,0,0.3);
+            user-select: none;
+        }
+
+        .cell:hover {
+            transform: scale(1.08);
+        }
+
+        .cell.selected {
+            transform: scale(1.15);
+            box-shadow: 0 0 0 3px #fff, 0 0 20px rgba(255,255,255,0.6), inset 0 -4px 0 rgba(0,0,0,0.25);
+        }
+
+        .cell.matched {
+            animation: pop 0.35s ease forwards;
+        }
+
+        .cell.falling {
+            animation: fall 0.2s ease;
+        }
+
+        @keyframes pop {
+            0%   { transform: scale(1); opacity: 1; }
+            40%  { transform: scale(1.4); opacity: 0.7; }
+            100% { transform: scale(0); opacity: 0; }
+        }
+
+        @keyframes fall {
+            0%   { transform: translateY(-20px); opacity: 0.6; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+
+        .btn {
+            padding: 10px 36px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+            letter-spacing: 2px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        #game-over-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.7);
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        #game-over-overlay.show {
+            display: flex;
+        }
+
+        .game-over-box {
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            border: 2px solid rgba(255,255,255,0.2);
+            border-radius: 20px;
+            padding: 40px 60px;
+            text-align: center;
+            color: #fff;
+        }
+
+        .game-over-box h2 {
+            font-size: 2rem;
+            margin-bottom: 16px;
+            color: #ffd700;
+        }
+
+        .game-over-box p {
+            font-size: 1.3rem;
+            margin-bottom: 24px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-over-overlay">
+    <div class="game-over-box">
+        <h2>🎉 遊戲結束</h2>
+        <p>最終得分：<strong id="final-score">0</strong></p>
+        <button class="btn" onclick="initGame()">再玩一次</button>
+    </div>
+</div>
+
+<div class="game-container">
+    <h1>🍬 消消樂</h1>
+
+    <div class="info-bar">
+        <div class="info-box">
+            分數
+            <strong id="score">0</strong>
+        </div>
+        <div class="info-box">
+            剩餘步數
+            <strong id="moves">30</strong>
+        </div>
+        <div class="info-box">
+            最高分
+            <strong id="best">0</strong>
+        </div>
+    </div>
+
+    <div id="message"></div>
+    <div id="game-board"></div>
+
+    <button class="btn" onclick="initGame()">重新開始</button>
+</div>
+
+<script>
+    const COLS = 8;
+    const ROWS = 8;
+    const MAX_MOVES = 30;
+
+    const GEMS = [
+        { emoji: '🔴', color: '#e74c3c', shadow: '#c0392b' },
+        { emoji: '🟡', color: '#f1c40f', shadow: '#d4ac0d' },
+        { emoji: '🟢', color: '#27ae60', shadow: '#1e8449' },
+        { emoji: '🔵', color: '#2980b9', shadow: '#1a6a9a' },
+        { emoji: '🟣', color: '#8e44ad', shadow: '#6c3483' },
+        { emoji: '🟠', color: '#e67e22', shadow: '#ca6f1e' },
+    ];
+
+    let board = [];
+    let selected = null;
+    let score = 0;
+    let moves = MAX_MOVES;
+    let best = 0;
+    let isAnimating = false;
+
+    function initGame() {
+        score = 0;
+        moves = MAX_MOVES;
+        selected = null;
+        isAnimating = false;
+
+        document.getElementById('score').textContent = 0;
+        document.getElementById('moves').textContent = moves;
+        document.getElementById('message').textContent = '';
+        document.getElementById('game-over-overlay').classList.remove('show');
+
+        // Generate board without initial matches
+        let attempts = 0;
+        do {
+            board = Array.from({ length: ROWS }, () =>
+                Array.from({ length: COLS }, () => Math.floor(Math.random() * GEMS.length))
+            );
+            attempts++;
+        } while (findMatches().length > 0 && attempts < 100);
+
+        renderBoard();
+    }
+
+    function renderBoard(fallingCols = null) {
+        const boardEl = document.getElementById('game-board');
+        boardEl.innerHTML = '';
+
+        for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+                const gem = GEMS[board[r][c]];
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                cell.style.background = gem.color;
+                cell.style.boxShadow = `inset 0 -4px 0 ${gem.shadow}, 0 2px 4px rgba(0,0,0,0.3)`;
+                cell.textContent = gem.emoji;
+                cell.dataset.row = r;
+                cell.dataset.col = c;
+
+                if (selected && selected.r === r && selected.c === c) {
+                    cell.classList.add('selected');
+                }
+
+                if (fallingCols && fallingCols.has(c)) {
+                    cell.classList.add('falling');
+                }
+
+                cell.addEventListener('click', () => onCellClick(r, c));
+                boardEl.appendChild(cell);
+            }
+        }
+    }
+
+    function onCellClick(r, c) {
+        if (isAnimating || moves <= 0) return;
+
+        if (!selected) {
+            selected = { r, c };
+            renderBoard();
+            return;
+        }
+
+        // Deselect same cell
+        if (selected.r === r && selected.c === c) {
+            selected = null;
+            renderBoard();
+            return;
+        }
+
+        // Try swap if adjacent
+        if (isAdjacent(selected, { r, c })) {
+            const from = { ...selected };
+            selected = null;
+            trySwap(from.r, from.c, r, c);
+        } else {
+            // Select new cell
+            selected = { r, c };
+            renderBoard();
+        }
+    }
+
+    function isAdjacent(a, b) {
+        return Math.abs(a.r - b.r) + Math.abs(a.c - b.c) === 1;
+    }
+
+    function swap(r1, c1, r2, c2) {
+        [board[r1][c1], board[r2][c2]] = [board[r2][c2], board[r1][c1]];
+    }
+
+    async function trySwap(r1, c1, r2, c2) {
+        isAnimating = true;
+        swap(r1, c1, r2, c2);
+
+        const matches = findMatches();
+        if (matches.length > 0) {
+            moves--;
+            document.getElementById('moves').textContent = moves;
+            renderBoard();
+            await processMatches();
+        } else {
+            // Swap back
+            swap(r1, c1, r2, c2);
+            renderBoard();
+            showMessage('無法消除！');
+        }
+
+        isAnimating = false;
+
+        if (moves <= 0) {
+            endGame();
+        }
+    }
+
+    function findMatches() {
+        const matched = new Set();
+
+        // Horizontal
+        for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c <= COLS - 3; c++) {
+                const v = board[r][c];
+                if (v === board[r][c + 1] && v === board[r][c + 2]) {
+                    let end = c + 2;
+                    while (end + 1 < COLS && board[r][end + 1] === v) end++;
+                    for (let k = c; k <= end; k++) matched.add(`${r},${k}`);
+                }
+            }
+        }
+
+        // Vertical
+        for (let c = 0; c < COLS; c++) {
+            for (let r = 0; r <= ROWS - 3; r++) {
+                const v = board[r][c];
+                if (v === board[r + 1][c] && v === board[r + 2][c]) {
+                    let end = r + 2;
+                    while (end + 1 < ROWS && board[end + 1][c] === v) end++;
+                    for (let k = r; k <= end; k++) matched.add(`${k},${c}`);
+                }
+            }
+        }
+
+        return [...matched].map(s => {
+            const [r, c] = s.split(',').map(Number);
+            return { r, c };
+        });
+    }
+
+    async function processMatches() {
+        let combo = 0;
+
+        while (true) {
+            const matches = findMatches();
+            if (matches.length === 0) break;
+
+            combo++;
+            const gained = matches.length * 10 * combo;
+            score += gained;
+            document.getElementById('score').textContent = score;
+
+            if (combo > 1) showMessage(`COMBO x${combo}！ +${gained}`);
+
+            // Animate matched cells
+            const cells = document.querySelectorAll('.cell');
+            matches.forEach(({ r, c }) => {
+                const idx = r * COLS + c;
+                cells[idx]?.classList.add('matched');
+            });
+
+            await sleep(380);
+
+            // Remove matched
+            const affectedCols = new Set();
+            matches.forEach(({ r, c }) => {
+                board[r][c] = -1;
+                affectedCols.add(c);
+            });
+
+            // Drop blocks down
+            for (let c = 0; c < COLS; c++) {
+                let empty = ROWS - 1;
+                for (let r = ROWS - 1; r >= 0; r--) {
+                    if (board[r][c] !== -1) {
+                        board[empty][c] = board[r][c];
+                        if (empty !== r) board[r][c] = -1;
+                        empty--;
+                    }
+                }
+                // Fill top with new gems
+                for (let r = empty; r >= 0; r--) {
+                    board[r][c] = Math.floor(Math.random() * GEMS.length);
+                }
+            }
+
+            renderBoard(affectedCols);
+            await sleep(220);
+        }
+    }
+
+    function endGame() {
+        if (score > best) {
+            best = score;
+            document.getElementById('best').textContent = best;
+        }
+        document.getElementById('final-score').textContent = score;
+        document.getElementById('game-over-overlay').classList.add('show');
+    }
+
+    function showMessage(msg) {
+        const el = document.getElementById('message');
+        el.textContent = msg;
+        clearTimeout(el._timer);
+        el._timer = setTimeout(() => {
+            if (el.textContent === msg) el.textContent = '';
+        }, 1800);
+    }
+
+    function sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    initGame();
+</script>
+</body>
+</html>
